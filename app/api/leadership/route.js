@@ -1,5 +1,6 @@
 import { query } from "@/lib/db";
 import { apiError, cachedJson, parseJsonColumn } from "@/lib/public-api";
+import { normalizeWhatsApp } from "@/lib/whatsapp";
 
 export async function GET() {
   try {
@@ -14,6 +15,7 @@ export async function GET() {
     return cachedJson({
       data: rows.map((row) => ({
         ...row,
+        whatsapp: normalizeWhatsApp(row.whatsapp) || "",
         responsibilities: parseJsonColumn(row.responsibilities),
         image: row.image_url ? { url: row.image_url, alt: row.name } : null,
         image_url: undefined,

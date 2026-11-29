@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { query } from "@/lib/db";
 import { idFromRequest, jsonValue, readJson, requireAdmin, text } from "@/lib/admin-api";
+import { normalizeWhatsApp } from "@/lib/whatsapp";
 
 const fields = (body) => [text(body.slug, 255), text(body.name, 255), text(body.role, 255), text(body.initials, 20),
-  text(body.email, 320), text(body.whatsapp, 500), text(body.summary, 5000), jsonValue(body.responsibilities),
+  text(body.email, 320), normalizeWhatsApp(body.whatsapp ?? ""), text(body.summary, 5000), jsonValue(body.responsibilities),
   Number(body.sort_order || body.sortOrder || 0)];
 const select = `SELECT lp.id, lp.slug, lp.name, lp.role_title AS role, lp.initials,
   lp.email, lp.whatsapp, ma.public_url AS image_url, lp.summary,
@@ -30,7 +31,7 @@ export async function GET() {
       let responsibilities = [];
       try { responsibilities = JSON.parse(row.responsibilities || "[]"); } catch {}
       if (!Array.isArray(responsibilities)) responsibilities = [];
-      return { ...row, responsibilities };
+      return { ...row, whatsapp: normalizeWhatsApp(row.whatsapp) || "", responsibilities };
     }));
   }
   catch (error) { console.error("Could not load leadership:", error); return NextResponse.json({ message: "Leadership could not be loaded." }, { status: 500 }); }
@@ -39,7 +40,8 @@ export async function POST(request) {
   const denied = await requireAdmin(); if (denied) return denied;
   const parsed = await readJson(request); if (parsed.response) return parsed.response;
   const values = fields(parsed.data || {}); if (!values[0] || !values[1] || !values[2]) return NextResponse.json({ message: "Slug, name, and role are required." }, { status: 400 });
-  try { const image_id = await imageId(parsed.data?.image_url || parsed.data?.imageUrl, values[1]); const result = await query("INSERT INTO leadership_profiles (slug,name,role_title,initials,email,whatsapp,image_id,summary,responsibilities_json,sort_order) VALUES (?,?,?,?,?,?,?,?,?,?)", [values[0], values[1], values[2], values[3], values[4], values[5], image_id, values[6], values[7], values[8]]); return NextResponse.json({ id: result.insertId, ...parsed.data }, { status: 201 }); }
+  if (values[5] === null) return NextResponse.json({ message: "Enter a valid phone number or https://wa.me/ link." }, { status: 400 });
+  try { const image_id = await imageId(parsed.data?.image_url || parsed.data?.imageUrl, values[1]); const result = await query("INSERT INTO leadership_profiles (slug,name,role_title,initials,email,whatsapp,image_id,summary,responsibilities_json,sort_order) VALUES (?,?,?,?,?,?,?,?,?,?)", [values[0], values[1], values[2], values[3], values[4], values[5], image_id, values[6], values[7], values[8]]); return NextResponse.json({ id: result.insertId, ...parsed.data, whatsapp: values[5] }, { status: 201 }); }
   catch (error) { console.error("Could not create leadership profile:", error); return NextResponse.json({ message: "Leadership profile could not be created." }, { status: 500 }); }
 }
 export async function PUT(request) {
@@ -47,7 +49,8 @@ export async function PUT(request) {
   const parsed = await readJson(request); if (parsed.response) return parsed.response;
   const id = Number(parsed.data?.id); const values = fields(parsed.data || {});
   if (!Number.isInteger(id) || id < 1 || !values[0] || !values[1] || !values[2]) return NextResponse.json({ message: "A valid profile and required fields are needed." }, { status: 400 });
-  try { const image_id = await imageId(parsed.data?.image_url || parsed.data?.imageUrl, values[1]); const result = await query("UPDATE leadership_profiles SET slug=?,name=?,role_title=?,initials=?,email=?,whatsapp=?,image_id=?,summary=?,responsibilities_json=?,sort_order=? WHERE id=?", [values[0], values[1], values[2], values[3], values[4], values[5], image_id, values[6], values[7], values[8], id]); if (!result.affectedRows) return NextResponse.json({ message: "Profile not found." }, { status: 404 }); return NextResponse.json({ id, ...parsed.data }); }
+  if (values[5] === null) return NextResponse.json({ message: "Enter a valid phone number or https://wa.me/ link." }, { status: 400 });
+  try { const image_id = await imageId(parsed.data?.image_url || parsed.data?.imageUrl, values[1]); const result = await query("UPDATE leadership_profiles SET slug=?,name=?,role_title=?,initials=?,email=?,whatsapp=?,image_id=?,summary=?,responsibilities_json=?,sort_order=? WHERE id=?", [values[0], values[1], values[2], values[3], values[4], values[5], image_id, values[6], values[7], values[8], id]); if (!result.affectedRows) return NextResponse.json({ message: "Profile not found." }, { status: 404 }); return NextResponse.json({ id, ...parsed.data, whatsapp: values[5] }); }
   catch (error) { console.error("Could not update leadership profile:", error); return NextResponse.json({ message: "Leadership profile could not be updated." }, { status: 500 }); }
 }
 export async function DELETE(request) {

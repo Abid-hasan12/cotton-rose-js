@@ -96,7 +96,7 @@ export default function LeadershipPage() {
         <label>Slug<input required value={form.slug} onChange={(event) => setForm({ ...form, slug: event.target.value })} /></label>
         <label>Initials<input maxLength="20" value={form.initials} onChange={(event) => setForm({ ...form, initials: event.target.value })} /></label>
         <label>Email<span className="admin-help">Leave blank to use the company email</span><input type="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} /></label>
-        <label>WhatsApp<span className="admin-help">Leave blank to use the company WhatsApp link</span><input type="url" placeholder="https://wa.me/880..." value={form.whatsapp} onChange={(event) => setForm({ ...form, whatsapp: event.target.value })} /></label>
+        <label>WhatsApp<span className="admin-help">Enter a phone number or WhatsApp link. Leave blank to use the company WhatsApp link.</span><input type="text" placeholder="Phone number or https://wa.me/..." value={form.whatsapp} onChange={(event) => setForm({ ...form, whatsapp: event.target.value })} /></label>
         <label>Image URL<input value={form.image_url} onChange={(event) => setForm({ ...form, image_url: event.target.value })} /></label>
         <label className="admin-upload-box">Upload image<input type="file" accept="image/*" onChange={(event) => upload(event).catch((error) => setMessage(error.message))} /><span>{form.image_url || "No image selected"}</span></label>
         <label className="admin-editor-form__wide">Summary<textarea required rows="4" value={form.summary} onChange={(event) => setForm({ ...form, summary: event.target.value })} /></label>
