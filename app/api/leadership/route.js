@@ -4,7 +4,7 @@ import { apiError, cachedJson, parseJsonColumn } from "@/lib/public-api";
 export async function GET() {
   try {
     const rows = await query(
-      `SELECT lp.slug, lp.name, lp.role_title AS role, lp.initials,
+      `SELECT lp.slug, lp.name, lp.role_title AS role, lp.initials, lp.email, lp.whatsapp,
               ma.public_url AS image_url, lp.summary,
               lp.responsibilities_json AS responsibilities, lp.sort_order
        FROM leadership_profiles lp

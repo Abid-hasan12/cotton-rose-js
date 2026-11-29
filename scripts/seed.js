@@ -111,6 +111,19 @@ async function seed() {
       }
     }
 
+    for (const [columnName, definition] of [
+      ["email", "VARCHAR(320) NULL"],
+      ["whatsapp", "VARCHAR(500) NULL"],
+    ]) {
+      const [columnRows] = await connection.query(
+        "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'leadership_profiles' AND COLUMN_NAME = ?",
+        [columnName],
+      );
+      if (!columnRows.length) {
+        await connection.execute(`ALTER TABLE leadership_profiles ADD COLUMN ${columnName} ${definition}`);
+      }
+    }
+
     const [existingProfiles] = await connection.query(
       "SELECT id FROM company_profiles WHERE name = ? LIMIT 1",
       [company.name],

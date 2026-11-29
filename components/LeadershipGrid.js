@@ -23,7 +23,10 @@ export default function LeadershipGrid() {
         if (!companyResponse.ok) throw new Error(companyResult.error || "Could not load company contact details.");
         if (!Array.isArray(leadershipResult.data) || !companyResult.data?.contacts?.length) throw new Error("The leadership response was invalid.");
         setLeaders(leadershipResult.data);
-        setCompanyContact(companyResult.data.contacts[0]);
+        setCompanyContact({
+          email: companyResult.data.contacts.find((contact) => contact.contact_type === "email"),
+          whatsapp: companyResult.data.contacts.find((contact) => contact.contact_type === "whatsapp"),
+        });
       } catch (loadError) {
         setError(loadError.message);
       }
@@ -86,8 +89,8 @@ export default function LeadershipGrid() {
             <h3>Responsibility areas</h3>
             <ul>{activeLeader.responsibilities.map((item) => <li key={item}>{item}</li>)}</ul>
             <div className="leadership-modal__actions">
-              <a className="btn btn--navy" href={`mailto:${companyContact.email}`}>Email CottonRose</a>
-              <a className="btn btn--gold" href={companyContact.whatsapp} target="_blank" rel="noreferrer">WhatsApp</a>
+              <a className="btn btn--navy" href={`mailto:${activeLeader.email || companyContact.email?.display_value || ""}`}>Email CottonRose</a>
+              <a className="btn btn--gold" href={activeLeader.whatsapp || companyContact.whatsapp?.link_value || ""} target="_blank" rel="noreferrer">WhatsApp</a>
             </div>
           </div>
         </dialog>

@@ -3,9 +3,11 @@ import { query } from "@/lib/db";
 import { idFromRequest, jsonValue, readJson, requireAdmin, text } from "@/lib/admin-api";
 
 const fields = (body) => [text(body.slug, 255), text(body.name, 255), text(body.role, 255), text(body.initials, 20),
-  text(body.summary, 5000), jsonValue(body.responsibilities), Number(body.sort_order || body.sortOrder || 0)];
+  text(body.email, 320), text(body.whatsapp, 500), text(body.summary, 5000), jsonValue(body.responsibilities),
+  Number(body.sort_order || body.sortOrder || 0)];
 const select = `SELECT lp.id, lp.slug, lp.name, lp.role_title AS role, lp.initials,
-  ma.public_url AS image_url, lp.summary, lp.responsibilities_json AS responsibilities, lp.sort_order
+  lp.email, lp.whatsapp, ma.public_url AS image_url, lp.summary,
+  lp.responsibilities_json AS responsibilities, lp.sort_order
   FROM leadership_profiles lp LEFT JOIN media_assets ma ON ma.id = lp.image_id`;
 
 async function imageId(url, alt) {
@@ -37,7 +39,7 @@ export async function POST(request) {
   const denied = await requireAdmin(); if (denied) return denied;
   const parsed = await readJson(request); if (parsed.response) return parsed.response;
   const values = fields(parsed.data || {}); if (!values[0] || !values[1] || !values[2]) return NextResponse.json({ message: "Slug, name, and role are required." }, { status: 400 });
-  try { const image_id = await imageId(parsed.data?.image_url || parsed.data?.imageUrl, values[1]); const result = await query("INSERT INTO leadership_profiles (slug,name,role_title,initials,image_id,summary,responsibilities_json,sort_order) VALUES (?,?,?,?,?,?,?,?)", [values[0], values[1], values[2], values[3], image_id, values[4], values[5], values[6]]); return NextResponse.json({ id: result.insertId, ...parsed.data }, { status: 201 }); }
+  try { const image_id = await imageId(parsed.data?.image_url || parsed.data?.imageUrl, values[1]); const result = await query("INSERT INTO leadership_profiles (slug,name,role_title,initials,email,whatsapp,image_id,summary,responsibilities_json,sort_order) VALUES (?,?,?,?,?,?,?,?,?,?)", [values[0], values[1], values[2], values[3], values[4], values[5], image_id, values[6], values[7], values[8]]); return NextResponse.json({ id: result.insertId, ...parsed.data }, { status: 201 }); }
   catch (error) { console.error("Could not create leadership profile:", error); return NextResponse.json({ message: "Leadership profile could not be created." }, { status: 500 }); }
 }
 export async function PUT(request) {
@@ -45,7 +47,7 @@ export async function PUT(request) {
   const parsed = await readJson(request); if (parsed.response) return parsed.response;
   const id = Number(parsed.data?.id); const values = fields(parsed.data || {});
   if (!Number.isInteger(id) || id < 1 || !values[0] || !values[1] || !values[2]) return NextResponse.json({ message: "A valid profile and required fields are needed." }, { status: 400 });
-  try { const image_id = await imageId(parsed.data?.image_url || parsed.data?.imageUrl, values[1]); const result = await query("UPDATE leadership_profiles SET slug=?,name=?,role_title=?,initials=?,image_id=?,summary=?,responsibilities_json=?,sort_order=? WHERE id=?", [values[0], values[1], values[2], values[3], image_id, values[4], values[5], values[6], id]); if (!result.affectedRows) return NextResponse.json({ message: "Profile not found." }, { status: 404 }); return NextResponse.json({ id, ...parsed.data }); }
+  try { const image_id = await imageId(parsed.data?.image_url || parsed.data?.imageUrl, values[1]); const result = await query("UPDATE leadership_profiles SET slug=?,name=?,role_title=?,initials=?,email=?,whatsapp=?,image_id=?,summary=?,responsibilities_json=?,sort_order=? WHERE id=?", [values[0], values[1], values[2], values[3], values[4], values[5], image_id, values[6], values[7], values[8], id]); if (!result.affectedRows) return NextResponse.json({ message: "Profile not found." }, { status: 404 }); return NextResponse.json({ id, ...parsed.data }); }
   catch (error) { console.error("Could not update leadership profile:", error); return NextResponse.json({ message: "Leadership profile could not be updated." }, { status: 500 }); }
 }
 export async function DELETE(request) {
