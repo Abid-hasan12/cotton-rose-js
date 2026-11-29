@@ -21,7 +21,10 @@ export async function generateMetadata({ params }) {
 export default async function ProductCategoryPage({ params }) {
   const { category } = await params;
   const products = await fetchPublicApi(`/api/products?group=core&limit=100`, "products");
-  const product = products.find((item) => item.slug === category);
+  const product = products.find((item) =>
+    item.slug === category ||
+    item.category?.slug?.replace(/^core-/, "") === category,
+  );
   if (!product) notFound();
   const image = product.image?.url || "/images/product-placeholder-1.svg";
 

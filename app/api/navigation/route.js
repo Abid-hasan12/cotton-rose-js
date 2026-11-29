@@ -1,5 +1,7 @@
 import { query, tableColumns } from "@/lib/db";
-import { apiError, cachedJson } from "@/lib/public-api";
+import { NextResponse } from "next/server";
+
+export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
@@ -17,15 +19,15 @@ export async function GET() {
        FROM product_categories
        ORDER BY ${groupColumn}, sort_order, name`,
     );
-    return cachedJson({
+    return NextResponse.json({
       data: {
         core: rows.filter((row) => row.group === "core"),
         diversified: rows.filter((row) => row.group === "diversified"),
       },
-    });
+    }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("Failed to fetch navigation:", error);
-    return cachedJson({
+    return NextResponse.json({
       data: {
         core: [
           { slug: "core-knitwear", name: "Knitwear", group: "core", sort_order: 1 },
@@ -40,6 +42,6 @@ export async function GET() {
           { slug: "diversified-denim", name: "Denim", group: "diversified", sort_order: 4 },
         ],
       },
-    }, 60);
+    }, { headers: { "Cache-Control": "no-store" } });
   }
 }

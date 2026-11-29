@@ -24,10 +24,19 @@ export default function ContactForm() {
         const diversifiedResult = await diversifiedResponse.json();
         if (!coreResponse.ok) throw new Error(coreResult.error || "Could not load product interests.");
         if (!diversifiedResponse.ok) throw new Error(diversifiedResult.error || "Could not load product interests.");
-        setInterests([
+        const products = [...coreResult.data, ...diversifiedResult.data];
+        const options = [
           ...coreResult.data.map(({ slug, name }) => [slug, name]),
           ...diversifiedResult.data.map(({ slug, name }) => [`diversified-${slug}`, name]),
-        ]);
+          ...products.map(({ category }) => [`category:${category.slug}`, category.name]),
+        ];
+        const seenLabels = new Set();
+        setInterests(options.filter(([, label]) => {
+          const normalizedLabel = label.toLowerCase();
+          if (seenLabels.has(normalizedLabel)) return false;
+          seenLabels.add(normalizedLabel);
+          return true;
+        }));
       } catch (error) {
         setInterestError(error.message);
       }

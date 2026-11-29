@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
-import { cachedJson } from "@/lib/public-api";
 import { getPublicProducts } from "@/lib/public-products";
 
 const MAX_LIMIT = 100;
+
+export const dynamic = "force-dynamic";
 
 export async function GET(request) {
   const { searchParams } = new URL(request.url);
@@ -26,6 +27,9 @@ export async function GET(request) {
     );
   }
 
-  const { cacheMaxAge, ...result } = await getPublicProducts({ group, category, search, page, limit });
-  return cachedJson(result, cacheMaxAge);
+  const { data, pagination } = await getPublicProducts({ group, category, search, page, limit });
+  return NextResponse.json(
+    { data, pagination },
+    { headers: { "Cache-Control": "no-store" } },
+  );
 }

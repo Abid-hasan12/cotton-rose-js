@@ -4,16 +4,13 @@ import PageHero from "@/components/PageHero";
 import FadeIn from "@/components/FadeIn";
 import ProductGallery from "@/components/ProductGallery";
 import CtaBanner from "@/components/CtaBanner";
-import { unstable_cache } from "next/cache";
 import { getPublicProducts } from "@/lib/public-products";
 
 export const dynamic = "force-dynamic";
 
-const getDiversifiedProducts = unstable_cache(
-  async () => (await getPublicProducts({ group: "diversified", page: 1, limit: 100 })).data,
-  ["diversified-products"],
-  { revalidate: 600, tags: ["products"] },
-);
+async function getDiversifiedProducts() {
+  return (await getPublicProducts({ group: "diversified", page: 1, limit: 100 })).data;
+}
 
 export async function generateMetadata({ params }) {
   const { category } = await params;

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-const empty = { name: "", category_id: "", summary: "", image_url: "", image_alt: "", offerings: "", materials: "", options: "", sort_order: 0, gallery: [] };
+const empty = { name: "", category_name: "", summary: "", image_url: "", image_alt: "", offerings: "", materials: "", options: "", sort_order: 0, gallery: [] };
 
 export default function ProductsPage() {
   const [products, setProducts] = useState([]);
@@ -34,12 +34,12 @@ export default function ProductsPage() {
     setForm(product ? {
       ...empty,
       ...product,
-      category_id: product.category_id || "",
+      category_name: product.category_name || "",
       offerings: lines(product.offerings),
       materials: lines(product.materials),
       options: lines(product.options),
       gallery: product.images || [],
-    } : { ...empty, category_id: categories[0]?.id || "" });
+    } : { ...empty, category_name: categories[0]?.name || "" });
     setOpen(true);
     setMessage("");
   }
@@ -86,7 +86,8 @@ export default function ProductsPage() {
     try {
       const payload = {
         ...form,
-        category_id: Number(form.category_id),
+        category: form.category_name.trim(),
+        category_group: "core",
         offerings: toArray(form.offerings),
         materials: toArray(form.materials),
         options: toArray(form.options),
@@ -128,7 +129,7 @@ export default function ProductsPage() {
       <button className="admin-modal__close" onClick={() => setOpen(false)} aria-label="Close">×</button><p className="section-label">{editing ? "Edit core product" : "New core product"}</p><h2>{editing ? "Update product" : "Add product"}</h2>
       <form className="admin-editor-form" onSubmit={save}>
         <label>Name<input required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></label>
-        <label>Category / Group<select required value={form.category_id} onChange={(event) => setForm({ ...form, category_id: event.target.value })}><option value="">Select category</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
+        <label>Category / Group<input required list="core-product-categories" value={form.category_name} onChange={(event) => setForm({ ...form, category_name: event.target.value })} /><datalist id="core-product-categories">{categories.map((category) => <option key={category.id} value={category.name} />)}</datalist></label>
         <label>Main image URL<input required value={form.image_url} onChange={(event) => setForm({ ...form, image_url: event.target.value })} /></label>
         <label>Image alt text<input value={form.image_alt} onChange={(event) => setForm({ ...form, image_alt: event.target.value })} /></label>
         <label className="admin-upload-box">Upload main image<input type="file" accept="image/*" onChange={(event) => uploadMain(event).catch((error) => setMessage(error.message))} /><span>{form.image_url || "No image selected"}</span></label>

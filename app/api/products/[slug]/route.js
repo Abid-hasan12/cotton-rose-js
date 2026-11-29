@@ -1,7 +1,9 @@
 import { query, tableColumns } from "@/lib/db";
-import { apiError, cachedJson } from "@/lib/public-api";
+import { apiError } from "@/lib/public-api";
 
 const slugify = (value) => String(value || "").toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+export const dynamic = "force-dynamic";
 
 export async function GET(_request, { params }) {
   const { slug } = await params;
@@ -56,7 +58,7 @@ export async function GET(_request, { params }) {
         return Array.isArray(parsed) ? parsed : [];
       } catch { return []; }
     };
-    return cachedJson({
+    return Response.json({
       data: {
         id: row.id,
         slug: slugify(row.name),
@@ -73,7 +75,7 @@ export async function GET(_request, { params }) {
         image: row.image_url ? { url: row.image_url, alt: row.name } : null,
         images,
       },
-    });
+    }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return apiError("Failed to fetch product:", error);
   }
