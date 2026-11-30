@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
-import { query, tableColumns } from "@/lib/db";
-import { idFromRequest, jsonValue, readJson, requireAdmin, text } from "@/lib/admin-api";
+import { query, tableColumns, withTransaction } from "@/lib/db";
+import { adminJson, idFromRequest, jsonValue, readJson, requireAdmin, text } from "@/lib/admin-api";
 
 export const dynamic = "force-dynamic";
 
@@ -13,19 +13,26 @@ function revalidateCatalogue() {
 }
 
 const slugify = (value) => String(value || "").toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-const isInputError = (error) => ["Invalid product gallery.", "Product gallery images require a URL."].includes(error.message);
+const isInputError = (error) => error?.status === 400;
 
-async function categoryGroupColumn() {
-  const columns = await tableColumns("product_categories");
+function inputError(message) {
+  const error = new Error(message);
+  error.status = 400;
+  return error;
+}
+
+async function categoryGroupColumn(execute = query) {
+  const rows = await execute("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'product_categories'");
+  const columns = new Set(rows.map((row) => row.COLUMN_NAME));
   if (columns.has("navigation_group")) return "navigation_group";
   if (columns.has("category_group")) return "category_group";
   throw new Error("product_categories has no category group column");
 }
 
-async function resolveCategory(body) {
+async function resolveCategory(body, execute = query) {
   const categoryId = Number(body.category_id || body.categoryId);
   if (Number.isInteger(categoryId) && categoryId > 0) {
-    const rows = await query("SELECT id,name FROM product_categories WHERE id=? LIMIT 1", [categoryId]);
+    const rows = await execute("SELECT id,name FROM product_categories WHERE id=? LIMIT 1", [categoryId]);
     return rows[0] || null;
   }
 
@@ -33,8 +40,8 @@ async function resolveCategory(body) {
   const group = text(body.category_group || body.group || "core", 30).toLowerCase();
   if (!name || !["core", "diversified"].includes(group)) return null;
 
-  const groupColumn = await categoryGroupColumn();
-  const existing = await query(
+  const groupColumn = await categoryGroupColumn(execute);
+  const existing = await execute(
     `SELECT id,name FROM product_categories WHERE LOWER(name)=LOWER(?) AND ${groupColumn}=? LIMIT 1`,
     [name, group],
   );
@@ -44,7 +51,7 @@ async function resolveCategory(body) {
   let slug = baseSlug;
   let suffix = 2;
   while (true) {
-    const slugRows = await query(
+    const slugRows = await execute(
       `SELECT id,name,${groupColumn} AS category_group FROM product_categories WHERE slug=? LIMIT 1`,
       [slug],
     );
@@ -57,31 +64,31 @@ async function resolveCategory(body) {
     suffix += 1;
   }
 
-  const result = await query(
+  const result = await execute(
     `INSERT INTO product_categories (slug,name,${groupColumn},sort_order) VALUES (?,?,?,0)`,
     [slug, name, group],
   );
   return { id: result.insertId, name };
 }
 
-async function ensureMedia(url, alt) {
+async function ensureMedia(url, alt, execute = query) {
   if (!url) return null;
-  const existing = await query("SELECT id FROM media_assets WHERE public_url=? LIMIT 1", [url]);
+  const existing = await execute("SELECT id FROM media_assets WHERE public_url=? LIMIT 1", [url]);
   if (existing.length) return existing[0].id;
   const filename = url.split("/").pop() || "image";
-  const result = await query(
+  const result = await execute(
     "INSERT INTO media_assets (storage_key,public_url,original_filename,mime_type,file_size,alt_text) VALUES (?,?,?,?,0,?)",
     [url, url, filename, "image/jpeg", alt || null],
   );
   return result.insertId;
 }
 
-async function saveGallery(productId, gallery, mainImageUrl, mainImageAlt) {
+async function saveGallery(productId, gallery, mainImageUrl, mainImageAlt, execute = query) {
   if (gallery !== undefined && (!Array.isArray(gallery) || gallery.length > 100)) {
-    throw new Error("Invalid product gallery.");
+    throw inputError("Invalid product gallery.");
   }
   const existingGallery = gallery === undefined
-    ? await query(
+    ? await execute(
       `SELECT ma.public_url AS url, pi.alt_text AS alt
        FROM product_images pi
        INNER JOIN media_assets ma ON ma.id=pi.media_id
@@ -97,17 +104,17 @@ async function saveGallery(productId, gallery, mainImageUrl, mainImageAlt) {
   }
   for (const [index, image] of existingGallery.entries()) {
     const url = text(image?.url || image?.src || image, 2000000);
-    if (!url) throw new Error("Product gallery images require a URL.");
+    if (!url) throw inputError("Product gallery images require a URL.");
     if (seenUrls.has(url)) continue;
     seenUrls.add(url);
     imageRows.push({ url, alt: text(image?.alt, 255), role: "gallery", sortOrder: index + 1 });
   }
 
-  await query("DELETE FROM product_images WHERE product_id=?", [productId]);
+  await execute("DELETE FROM product_images WHERE product_id=?", [productId]);
   for (const image of imageRows) {
-    const mediaId = await ensureMedia(image.url, image.alt);
+    const mediaId = await ensureMedia(image.url, image.alt, execute);
     if (mediaId) {
-      await query(
+      await execute(
         "INSERT INTO product_images (product_id,media_id,alt_text,image_role,sort_order) VALUES (?,?,?,?,?)",
         [productId, mediaId, image.alt || null, image.role, image.sortOrder],
       );
@@ -115,10 +122,10 @@ async function saveGallery(productId, gallery, mainImageUrl, mainImageAlt) {
   }
 }
 
-async function product(id) {
+async function product(id, execute = query) {
   const [categoryColumns, productColumns] = await Promise.all([
-    query("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'product_categories'"),
-    query("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'products'"),
+    execute("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'product_categories'"),
+    execute("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'products'"),
   ]);
   const categoryColumnNames = new Set(categoryColumns.map((row) => row.COLUMN_NAME));
   const productColumnNames = new Set(productColumns.map((row) => row.COLUMN_NAME));
@@ -145,7 +152,7 @@ async function product(id) {
     productExtra.options ? `${productExtra.options} AS options` : "NULL AS options",
     productExtra.sort ? `${productExtra.sort} AS sort_order` : "0 AS sort_order",
   ].join(",");
-  const rows = await query(
+  const rows = await execute(
     `SELECT p.id,p.title AS name,p.category AS category_name,p.description AS summary,p.image_url,
             pc.id AS category_id,pc.slug,pc.${categoryGroupColumn} AS category_group,
             ${extraSelect}
@@ -153,7 +160,7 @@ async function product(id) {
     [id],
   );
   if (!rows.length) return null;
-  const images = await query(
+  const images = await execute(
     `SELECT pi.id,ma.public_url AS url,pi.alt_text AS alt,pi.sort_order
      FROM product_images pi LEFT JOIN media_assets ma ON ma.id=pi.media_id
      WHERE pi.product_id=?
@@ -244,33 +251,50 @@ export async function POST(request) {
   const name = text(body.name || body.title, 255);
   const summary = text(body.summary || body.description, 10000);
   const imageUrl = text(body.image_url, 2000000);
-  if (!name || !summary || !imageUrl) return NextResponse.json({ message: "Name, category, summary, and image URL are required." }, { status: 400 });
+  if (!name || !summary || !imageUrl) return adminJson({ message: "Name, category, summary, and image URL are required." }, { status: 400 });
   try {
-    const category = await resolveCategory(body);
-    if (!category) return NextResponse.json({ message: "A valid category is required." }, { status: 400 });
-    const categoryId = category.id;
-    const productColumns = await tableColumns("products");
-    const extraColumns = [];
-    const extraValues = [];
-    if (productColumns.has("offerings_json")) { extraColumns.push("offerings_json"); extraValues.push(jsonValue(body.offerings)); }
-    if (productColumns.has("materials_json")) { extraColumns.push("materials_json"); extraValues.push(jsonValue(body.materials)); }
-    if (productColumns.has("options_json")) { extraColumns.push("options_json"); extraValues.push(jsonValue(body.options)); }
-    if (productColumns.has("sort_order")) { extraColumns.push("sort_order"); extraValues.push(Number(body.sort_order || 0)); }
-    const columns = ["title", "category", "category_id", "description", "image_url", ...extraColumns];
-    const values = [name, category.name, categoryId, summary, imageUrl, ...extraValues];
-    const result = await query(
-      `INSERT INTO products (${columns.join(",")}) VALUES (${columns.map(() => "?").join(",")})`,
-      values,
-    );
-    await saveGallery(result.insertId, body.gallery, imageUrl, text(body.image_alt, 255));
+    const createdProduct = await withTransaction(async (execute) => {
+      const category = await resolveCategory(body, execute);
+      if (!category) throw inputError("A valid category is required.");
+      const productSlugs = await execute("SELECT id,title FROM products");
+      if (!slugify(name)) throw inputError("The product name must contain letters or numbers to form a URL slug.");
+      if (productSlugs.some((item) => slugify(item.title) === slugify(name))) {
+        throw inputError("A product with the same URL slug already exists.");
+      }
+
+      const productColumnRows = await execute("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'products'");
+      const productColumns = new Set(productColumnRows.map((row) => row.COLUMN_NAME));
+      const columns = ["title", "category", "description", "image_url"];
+      const values = [name, category.name, summary, imageUrl];
+      if (productColumns.has("category_id")) {
+        columns.splice(2, 0, "category_id");
+        values.splice(2, 0, category.id);
+      }
+      const extraColumns = [];
+      const extraValues = [];
+      if (productColumns.has("offerings_json")) { extraColumns.push("offerings_json"); extraValues.push(jsonValue(body.offerings)); }
+      if (productColumns.has("materials_json")) { extraColumns.push("materials_json"); extraValues.push(jsonValue(body.materials)); }
+      if (productColumns.has("options_json")) { extraColumns.push("options_json"); extraValues.push(jsonValue(body.options)); }
+      if (productColumns.has("sort_order")) { extraColumns.push("sort_order"); extraValues.push(Number(body.sort_order || 0)); }
+      columns.push(...extraColumns);
+      values.push(...extraValues);
+      const result = await execute(
+        `INSERT INTO products (${columns.join(",")}) VALUES (${columns.map(() => "?").join(",")})`,
+        values,
+      );
+      await saveGallery(result.insertId, body.gallery, imageUrl, text(body.image_alt, 255), execute);
+      return product(result.insertId, execute);
+    });
     revalidateCatalogue();
-    return NextResponse.json(await product(result.insertId), {
+    return adminJson(createdProduct, {
       status: 201,
-      headers: { "Cache-Control": "no-store" },
     });
   } catch (error) {
     console.error("Could not create product:", error);
-    return NextResponse.json({ message: isInputError(error) ? error.message : "The product could not be created." }, { status: isInputError(error) ? 400 : 500 });
+    const message = error instanceof Error ? error.message : String(error);
+    const body = { message };
+    if (typeof error?.code === "string") body.code = error.code;
+    return adminJson(body, { status: isInputError(error) ? 400 : 500 });
   }
 }
 
@@ -283,14 +307,17 @@ export async function PUT(request) {
   const name = text(body.name || body.title, 255);
   const summary = text(body.summary || body.description, 10000);
   const imageUrl = text(body.image_url, 2000000);
-  if (!name || !summary || !imageUrl) return NextResponse.json({ message: "Name, category, summary, and image URL are required." }, { status: 400 });
+  if (!name || !summary || !imageUrl) return adminJson({ message: "Name, category, summary, and image URL are required." }, { status: 400 });
   try {
     const category = await resolveCategory(body);
-    if (!category) return NextResponse.json({ message: "A valid category is required." }, { status: 400 });
-    const categoryId = category.id;
     const productColumns = await tableColumns("products");
-    const assignments = ["title=?", "category=?", "category_id=?", "description=?", "image_url=?"];
-    const values = [name, category.name, categoryId, summary, imageUrl];
+    if (!category) return adminJson({ message: "A valid category is required." }, { status: 400 });
+    const assignments = ["title=?", "category=?", "description=?", "image_url=?"];
+    const values = [name, category.name, summary, imageUrl];
+    if (productColumns.has("category_id")) {
+      assignments.splice(2, 0, "category_id=?");
+      values.splice(2, 0, category.id);
+    }
     if (productColumns.has("offerings_json")) { assignments.push("offerings_json=?"); values.push(jsonValue(body.offerings)); }
     if (productColumns.has("materials_json")) { assignments.push("materials_json=?"); values.push(jsonValue(body.materials)); }
     if (productColumns.has("options_json")) { assignments.push("options_json=?"); values.push(jsonValue(body.options)); }

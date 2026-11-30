@@ -87,6 +87,7 @@ export default function CategoriesPage() {
       };
       const response = await fetch("/api/admin/products", {
         method: editing ? "PUT" : "POST",
+        cache: "no-store",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(editing ? { ...payload, id: editing } : payload),
       });
