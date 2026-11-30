@@ -1,6 +1,16 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { query, tableColumns } from "@/lib/db";
 import { idFromRequest, jsonValue, readJson, requireAdmin, text } from "@/lib/admin-api";
+
+export const dynamic = "force-dynamic";
+
+function revalidateCatalogue() {
+  revalidatePath("/diversified-products");
+  revalidatePath("/diversified-products/[category]", "page");
+  revalidatePath("/products");
+  revalidatePath("/products/[category]", "page");
+}
 
 const slugify = (value) => String(value || "").toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const isInputError = (error) => ["Invalid product gallery.", "Product gallery images require a URL."].includes(error.message);
@@ -66,18 +76,40 @@ async function ensureMedia(url, alt) {
   return result.insertId;
 }
 
-async function saveGallery(productId, gallery) {
-  if (gallery === undefined) return;
-  if (!Array.isArray(gallery) || gallery.length > 100) throw new Error("Invalid product gallery.");
-  await query("DELETE FROM product_images WHERE product_id=?", [productId]);
-  for (const [index, image] of gallery.entries()) {
+async function saveGallery(productId, gallery, mainImageUrl, mainImageAlt) {
+  if (gallery !== undefined && (!Array.isArray(gallery) || gallery.length > 100)) {
+    throw new Error("Invalid product gallery.");
+  }
+  const existingGallery = gallery === undefined
+    ? await query(
+      `SELECT ma.public_url AS url, pi.alt_text AS alt
+       FROM product_images pi
+       INNER JOIN media_assets ma ON ma.id=pi.media_id
+       WHERE pi.product_id=? ORDER BY pi.sort_order,pi.id`,
+      [productId],
+    )
+    : gallery;
+  const imageRows = [];
+  const seenUrls = new Set();
+  if (mainImageUrl) {
+    imageRows.push({ url: mainImageUrl, alt: mainImageAlt, role: "main", sortOrder: 0 });
+    seenUrls.add(mainImageUrl);
+  }
+  for (const [index, image] of existingGallery.entries()) {
     const url = text(image?.url || image?.src || image, 2000000);
     if (!url) throw new Error("Product gallery images require a URL.");
-    const mediaId = await ensureMedia(url, text(image?.alt, 255));
+    if (seenUrls.has(url)) continue;
+    seenUrls.add(url);
+    imageRows.push({ url, alt: text(image?.alt, 255), role: "gallery", sortOrder: index + 1 });
+  }
+
+  await query("DELETE FROM product_images WHERE product_id=?", [productId]);
+  for (const image of imageRows) {
+    const mediaId = await ensureMedia(image.url, image.alt);
     if (mediaId) {
       await query(
-        "INSERT INTO product_images (product_id,media_id,alt_text,image_role,sort_order) VALUES (?,?,?, 'gallery', ?)",
-        [productId, mediaId, text(image?.alt, 255), index + 1],
+        "INSERT INTO product_images (product_id,media_id,alt_text,image_role,sort_order) VALUES (?,?,?,?,?)",
+        [productId, mediaId, image.alt || null, image.role, image.sortOrder],
       );
     }
   }
@@ -94,7 +126,10 @@ async function product(id) {
     ? "navigation_group"
     : categoryColumnNames.has("category_group")
       ? "category_group"
-      : "navigation_group";
+      : null;
+  if (!categoryGroupColumn) {
+    throw new Error("product_categories has no category or navigation group column");
+  }
   const categoryJoin = productColumnNames.has("category_id")
     ? "LEFT JOIN product_categories pc ON (pc.id = p.category_id OR (p.category_id IS NULL AND pc.name = p.category))"
     : "LEFT JOIN product_categories pc ON pc.name = p.category";
@@ -121,7 +156,8 @@ async function product(id) {
   const images = await query(
     `SELECT pi.id,ma.public_url AS url,pi.alt_text AS alt,pi.sort_order
      FROM product_images pi LEFT JOIN media_assets ma ON ma.id=pi.media_id
-     WHERE pi.product_id=? ORDER BY pi.sort_order,pi.id`,
+     WHERE pi.product_id=?
+     ORDER BY CASE WHEN pi.image_role = 'main' THEN 0 ELSE 1 END,pi.sort_order,pi.id`,
     [id],
   );
   const parseArray = (value) => {
@@ -153,7 +189,10 @@ export async function GET() {
       ? "navigation_group"
       : categoryColumnNames.has("category_group")
         ? "category_group"
-        : "navigation_group";
+        : null;
+    if (!categoryGroupColumn) {
+      throw new Error("product_categories has no category or navigation group column");
+    }
     const categoryJoin = productColumnNames.has("category_id")
       ? "LEFT JOIN product_categories pc ON (pc.id = p.category_id OR (p.category_id IS NULL AND pc.name = p.category))"
       : "LEFT JOIN product_categories pc ON pc.name = p.category";
@@ -171,11 +210,12 @@ export async function GET() {
        FROM products p ${categoryJoin}
        ORDER BY pc.${categoryGroupColumn},${productColumnNames.has("sort_order") ? "p.sort_order," : ""}p.id,p.title`,
     );
-    if (!rows.length) return NextResponse.json([]);
+    if (!rows.length) return NextResponse.json([], { headers: { "Cache-Control": "no-store" } });
     const images = await query(
-      `SELECT pi.product_id,pi.id,ma.public_url AS url,pi.alt_text AS alt,pi.sort_order
+      `SELECT pi.product_id,pi.id,ma.public_url AS url,
+              COALESCE(pi.alt_text,ma.alt_text) AS alt,pi.image_role,pi.sort_order
        FROM product_images pi LEFT JOIN media_assets ma ON ma.id=pi.media_id
-       ORDER BY pi.sort_order,pi.id`,
+       ORDER BY CASE WHEN pi.image_role = 'main' THEN 0 ELSE 1 END,pi.sort_order,pi.id`,
     );
     const parseArray = (value) => {
       try {
@@ -190,7 +230,7 @@ export async function GET() {
       materials: parseArray(row.materials),
       options: parseArray(row.options),
       images: images.filter((image) => image.product_id === row.id).map(({ product_id, ...image }) => image),
-    })));
+    })), { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("Could not load products:", error);
     return NextResponse.json({ message: "Products could not be loaded." }, { status: 500 });
@@ -222,8 +262,12 @@ export async function POST(request) {
       `INSERT INTO products (${columns.join(",")}) VALUES (${columns.map(() => "?").join(",")})`,
       values,
     );
-    await saveGallery(result.insertId, body.gallery);
-    return NextResponse.json(await product(result.insertId), { status: 201 });
+    await saveGallery(result.insertId, body.gallery, imageUrl, text(body.image_alt, 255));
+    revalidateCatalogue();
+    return NextResponse.json(await product(result.insertId), {
+      status: 201,
+      headers: { "Cache-Control": "no-store" },
+    });
   } catch (error) {
     console.error("Could not create product:", error);
     return NextResponse.json({ message: isInputError(error) ? error.message : "The product could not be created." }, { status: isInputError(error) ? 400 : 500 });
@@ -256,8 +300,9 @@ export async function PUT(request) {
       [...values, id],
     );
     if (!result.affectedRows) return NextResponse.json({ message: "Product not found." }, { status: 404 });
-    await saveGallery(id, body.gallery);
-    return NextResponse.json(await product(id));
+    await saveGallery(id, body.gallery, imageUrl, text(body.image_alt, 255));
+    revalidateCatalogue();
+    return NextResponse.json(await product(id), { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("Could not update product:", error);
     return NextResponse.json({ message: isInputError(error) ? error.message : "The product could not be updated." }, { status: isInputError(error) ? 400 : 500 });
@@ -271,7 +316,8 @@ export async function DELETE(request) {
   try {
     const result = await query("DELETE FROM products WHERE id=?", [id]);
     if (!result.affectedRows) return NextResponse.json({ message: "Product not found." }, { status: 404 });
-    return NextResponse.json({ deleted: true });
+    revalidateCatalogue();
+    return NextResponse.json({ deleted: true }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("Could not delete product:", error);
     return NextResponse.json({ message: "The product could not be deleted." }, { status: 500 });

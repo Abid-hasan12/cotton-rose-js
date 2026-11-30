@@ -11,12 +11,7 @@ export default function SiteHeader() {
   const [productsOpen, setProductsOpen] = useState(false);
   const [categoryOpen, setCategoryOpen] = useState(false);
   const [navigation, setNavigation] = useState({
-    core: [
-      { slug: "core-knitwear", name: "Knitwear" },
-      { slug: "core-woven-wear", name: "Woven Wear" },
-      { slug: "core-sweaters", name: "Sweaters" },
-      { slug: "core-activewear", name: "Activewear" },
-    ],
+    core: [],
     diversified: [],
   });
   const [shrunk, setShrunk] = useState(false);
@@ -27,7 +22,7 @@ export default function SiteHeader() {
   useEffect(() => {
     async function loadNavigation() {
       try {
-        const response = await fetch("/api/navigation");
+        const response = await fetch("/api/navigation", { cache: "no-store" });
         const result = await response.json();
         if (!response.ok) throw new Error(result.error || "Could not load navigation.");
         if (!result.data?.core || !result.data?.diversified) throw new Error("The navigation response was invalid.");
@@ -95,11 +90,11 @@ export default function SiteHeader() {
   }, []);
 
   const categoryOptions = [
-    { label: "All", href: "/diversified-products", query: "" },
-    { label: "Woven", href: "/diversified-products?category=woven", query: "woven" },
-    { label: "Knit", href: "/diversified-products?category=knit", query: "knit" },
-    { label: "Outerwear", href: "/diversified-products?category=outerwear", query: "outerwear" },
-    { label: "Denim", href: "/diversified-products?category=denim", query: "denim" },
+    { label: "All", href: "/diversified-products" },
+    ...navigation.diversified.map((category) => ({
+      label: category.name,
+      href: `/diversified-products?category=${encodeURIComponent(category.slug)}`,
+    })),
   ];
 
   return (

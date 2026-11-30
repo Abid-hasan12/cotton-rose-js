@@ -15,8 +15,8 @@ export default function ProductsPage() {
 
   async function load() {
     const [productsResponse, categoriesResponse] = await Promise.all([
-      fetch("/api/admin/products"),
-      fetch("/api/admin/categories"),
+      fetch("/api/admin/products", { cache: "no-store" }),
+      fetch("/api/admin/categories", { cache: "no-store" }),
     ]);
     const [productResult, categoryResult] = await Promise.all([productsResponse.json(), categoriesResponse.json()]);
     if (!productsResponse.ok || !categoriesResponse.ok) throw new Error(productResult.message || categoryResult.message || "Products could not be loaded.");
@@ -122,7 +122,7 @@ export default function ProductsPage() {
     {message && <p className="admin-alert" role="alert">{message}</p>}
     <section className="admin-panel"><div className="admin-toolbar"><h2>Core product lines</h2><span className="admin-muted">{products.length} items</span></div>
       <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Product</th><th>Category</th><th>Gallery</th><th>Sort</th><th /></tr></thead><tbody>
-        {products.map((product) => <tr key={product.id}><td><strong>{product.name}</strong></td><td>{product.category_name}</td><td>{(product.images || []).length + (product.image_url ? 1 : 0)} images</td><td>{product.sort_order || 0}</td><td className="admin-actions"><button className="admin-link-button" onClick={() => start(product)}>Edit</button><button className="admin-delete" onClick={() => remove(product.id)}>Delete</button></td></tr>)}
+        {products.map((product) => <tr key={product.id}><td><strong>{product.name}</strong></td><td>{product.category_name}</td><td>{(product.images || []).length || (product.image_url ? 1 : 0)} images</td><td>{product.sort_order || 0}</td><td className="admin-actions"><button className="admin-link-button" onClick={() => start(product)}>Edit</button><button className="admin-delete" onClick={() => remove(product.id)}>Delete</button></td></tr>)}
       </tbody></table>{!products.length && <p className="admin-empty">No core products yet.</p>}</div>
     </section>
     {open && <div className="admin-modal-backdrop" onClick={() => setOpen(false)}><section className="admin-modal admin-modal--wide" role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()}>

@@ -1,8 +1,16 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { query, tableColumns } from "@/lib/db";
 import { idFromRequest, readJson, requireAdmin, text } from "@/lib/admin-api";
 
 export const dynamic = "force-dynamic";
+
+function revalidateCatalogue() {
+  revalidatePath("/diversified-products");
+  revalidatePath("/diversified-products/[category]", "page");
+  revalidatePath("/products");
+  revalidatePath("/products/[category]", "page");
+}
 
 async function getCategoryGroupColumn() {
   const rows = await query("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'product_categories'");
@@ -47,6 +55,7 @@ export async function POST(request) {
       `INSERT INTO product_categories (slug,name,${column},sort_order) VALUES (?,?,?,?)`,
       values,
     );
+    revalidateCatalogue();
     return NextResponse.json({ id: result.insertId, ...body }, {
       status: 201,
       headers: { "Cache-Control": "no-store" },
@@ -100,6 +109,7 @@ export async function PUT(request) {
       `SELECT id,slug,name,${column} AS category_group,sort_order FROM product_categories WHERE id=?`,
       [id],
     );
+    revalidateCatalogue();
     return NextResponse.json(updated, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("Could not update category:", error);
@@ -115,6 +125,7 @@ export async function DELETE(request) {
   try {
     const result = await query("DELETE FROM product_categories WHERE id=?", [id]);
     if (!result.affectedRows) return NextResponse.json({ message: "Category not found." }, { status: 404 });
+    revalidateCatalogue();
     return NextResponse.json({ deleted: true }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("Could not delete category:", error);

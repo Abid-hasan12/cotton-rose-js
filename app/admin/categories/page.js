@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 
-const tabs = ["All", "Woven", "Knit", "Outerwear", "Denim"];
 const empty = { name: "", category_id: "", summary: "", image_url: "", image_alt: "", materials: "", sort_order: 0, gallery: [] };
 
 export default function CategoriesPage() {
@@ -17,16 +16,13 @@ export default function CategoriesPage() {
 
   async function load() {
     const [productResponse, categoryResponse] = await Promise.all([
-      fetch("/api/admin/products"),
-      fetch("/api/admin/categories"),
+      fetch("/api/admin/products", { cache: "no-store" }),
+      fetch("/api/admin/categories", { cache: "no-store" }),
     ]);
     const [productResult, categoryResult] = await Promise.all([productResponse.json(), categoryResponse.json()]);
     if (!productResponse.ok || !categoryResponse.ok) throw new Error(productResult.message || categoryResult.message || "Catalogue could not be loaded.");
     setProducts(productResult.filter((item) => item.category_group === "diversified"));
-    setCategories(categoryResult.filter((item) =>
-      item.category_group === "diversified" &&
-      tabs.slice(1).includes(item.name),
-    ));
+    setCategories(categoryResult.filter((item) => item.category_group === "diversified"));
   }
   useEffect(() => { load().catch((error) => setMessage(error.message)); }, []);
 
@@ -119,10 +115,10 @@ export default function CategoriesPage() {
     <section className="admin-panel">
       <div className="admin-toolbar"><h2>{tab} items</h2><span className="admin-muted">{visible.length} items</span></div>
       <nav className="admin-filter-tabs" aria-label="Diversified category filters">
-        {tabs.map((item) => <button type="button" key={item} className={tab === item ? "active" : ""} onClick={() => setTab(item)} aria-pressed={tab === item}>{item}</button>)}
+        {["All", ...categories.map((category) => category.name)].map((item) => <button type="button" key={item} className={tab === item ? "active" : ""} onClick={() => setTab(item)} aria-pressed={tab === item}>{item}</button>)}
       </nav>
       <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Item</th><th>Category</th><th>Materials</th><th>Gallery</th><th>Sort</th><th /></tr></thead><tbody>
-        {visible.map((item) => <tr key={item.id}><td><strong>{item.name}</strong></td><td>{item.category_name}</td><td>{(item.materials || []).length ? item.materials.join(", ") : "—"}</td><td>{(item.images || []).length + (item.image_url ? 1 : 0)}</td><td>{item.sort_order || 0}</td><td className="admin-actions"><button className="admin-link-button" onClick={() => start(item)}>Edit</button><button className="admin-delete" onClick={() => remove(item.id)}>Delete</button></td></tr>)}
+        {visible.map((item) => <tr key={item.id}><td><strong>{item.name}</strong></td><td>{item.category_name}</td><td>{(item.materials || []).length ? item.materials.join(", ") : "—"}</td><td>{(item.images || []).length || (item.image_url ? 1 : 0)}</td><td>{item.sort_order || 0}</td><td className="admin-actions"><button className="admin-link-button" onClick={() => start(item)}>Edit</button><button className="admin-delete" onClick={() => remove(item.id)}>Delete</button></td></tr>)}
       </tbody></table>{!visible.length && <p className="admin-empty">No items in this category.</p>}</div>
     </section>
     {open && <div className="admin-modal-backdrop" onClick={() => setOpen(false)}><section className="admin-modal admin-modal--wide" role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()}>

@@ -25,7 +25,7 @@ export async function POST(request) {
   try {
     await fs.mkdir(directory, { recursive: true });
     await fs.writeFile(path.join(directory, storedName), Buffer.from(await file.arrayBuffer()), { flag: "wx" });
-    const url = `/uploads/${storedName}`;
+    const url = `/api/uploads/${storedName}`;
     const result = await query(
       "INSERT INTO media_assets (storage_key, public_url, original_filename, mime_type, file_size, alt_text) VALUES (?, ?, ?, ?, ?, ?)",
       [storedName, url, text(file.name, 255), file.type, file.size, text(form.get("alt"), 255)],

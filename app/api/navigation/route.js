@@ -27,21 +27,9 @@ export async function GET() {
     }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("Failed to fetch navigation:", error);
-    return NextResponse.json({
-      data: {
-        core: [
-          { slug: "core-knitwear", name: "Knitwear", group: "core", sort_order: 1 },
-          { slug: "core-woven-wear", name: "Woven Wear", group: "core", sort_order: 2 },
-          { slug: "core-sweaters", name: "Sweaters", group: "core", sort_order: 3 },
-          { slug: "core-activewear", name: "Activewear", group: "core", sort_order: 4 },
-        ],
-        diversified: [
-          { slug: "diversified-woven", name: "Woven", group: "diversified", sort_order: 1 },
-          { slug: "diversified-knit", name: "Knit", group: "diversified", sort_order: 2 },
-          { slug: "diversified-outerwear", name: "Outerwear", group: "diversified", sort_order: 3 },
-          { slug: "diversified-denim", name: "Denim", group: "diversified", sort_order: 4 },
-        ],
-      },
-    }, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json(
+      { error: "Product categories could not be loaded." },
+      { status: 500, headers: { "Cache-Control": "no-store" } },
+    );
   }
 }

@@ -27,9 +27,17 @@ export async function GET(request) {
     );
   }
 
-  const { data, pagination } = await getPublicProducts({ group, category, search, page, limit });
-  return NextResponse.json(
-    { data, pagination },
-    { headers: { "Cache-Control": "no-store" } },
-  );
+  try {
+    const { data, pagination } = await getPublicProducts({ group, category, search, page, limit });
+    return NextResponse.json(
+      { data, pagination },
+      { headers: { "Cache-Control": "no-store" } },
+    );
+  } catch (error) {
+    console.error("Failed to fetch public products:", error);
+    return NextResponse.json(
+      { error: "Products could not be loaded." },
+      { status: 500, headers: { "Cache-Control": "no-store" } },
+    );
+  }
 }

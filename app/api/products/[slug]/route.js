@@ -1,5 +1,6 @@
 import { query, tableColumns } from "@/lib/db";
 import { apiError } from "@/lib/public-api";
+import { publicImageUrl } from "@/lib/public-products";
 
 const slugify = (value) => String(value || "").toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
@@ -45,11 +46,11 @@ export async function GET(_request, { params }) {
     }
 
     const images = await query(
-      `SELECT pi.id, ma.public_url AS url, pi.alt_text AS alt, pi.sort_order
+      `SELECT pi.id, ma.public_url AS url, COALESCE(pi.alt_text, ma.alt_text) AS alt, pi.image_role, pi.sort_order
        FROM product_images pi
        INNER JOIN media_assets ma ON ma.id = pi.media_id
-       WHERE pi.product_id = ?
-       ORDER BY pi.sort_order, pi.id`,
+       WHERE pi.product_id = ? AND ma.public_url IS NOT NULL AND ma.public_url <> ''
+       ORDER BY CASE WHEN pi.image_role = 'main' THEN 0 ELSE 1 END, pi.sort_order, pi.id`,
       [row.id],
     );
     const parseArray = (value) => {
@@ -72,8 +73,10 @@ export async function GET(_request, { params }) {
           name: row.category_name,
           group: row.category_group || row.category_name,
         },
-        image: row.image_url ? { url: row.image_url, alt: row.name } : null,
-        images,
+        image: images[0]
+          ? { ...images[0], url: publicImageUrl(images[0].url) }
+          : (row.image_url ? { url: publicImageUrl(row.image_url), alt: row.name } : null),
+        images: images.map((image) => ({ ...image, url: publicImageUrl(image.url) })),
       },
     }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
