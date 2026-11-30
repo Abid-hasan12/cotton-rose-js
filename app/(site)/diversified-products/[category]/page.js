@@ -58,7 +58,7 @@ export default async function DiversifiedCategoryPage({ params }) {
           </FadeIn>
         </div>
       </section>
-      <CtaBanner title={`Develop ${product.name} with CottonRose`} text="Send your tech pack or reference image and our sourcing team will confirm the next step." />
+      <CtaBanner title={`Develop ${product.name} with CottonRose`} text="Send your tech pack or reference image and our sourcing team will confirm the next step." href={`/contact?product=${encodeURIComponent(`diversified-${product.slug}`)}&source=product`} />
     </>
   );
 }

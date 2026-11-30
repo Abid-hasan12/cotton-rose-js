@@ -6,7 +6,7 @@ const statuses = ["new", "in_progress", "replied", "closed"];
 function normalizeStatus(status) {
   const value = String(status || "new").toLowerCase();
   if (value === "pending") return "new";
-  if (value === "contacted") return "in_progress";
+  if (value === "contacted" || value === "in progress") return "in_progress";
   if (value === "closed") return "closed";
   return statuses.includes(value) ? value : "new";
 }
@@ -19,7 +19,7 @@ export default function InquiriesPage() {
   const [message, setMessage] = useState("");
 
   async function load() {
-    const response = await fetch("/api/admin/inquiries");
+    const response = await fetch("/api/admin/inquiries", { cache: "no-store" });
     const result = await response.json();
     if (!response.ok) throw new Error(result.message || "Inquiries could not be loaded.");
     setItems(result);
@@ -29,18 +29,21 @@ export default function InquiriesPage() {
 
   async function update(id, values) {
     const isNote = Object.prototype.hasOwnProperty.call(values, "notes");
-    const response = await fetch(isNote ? `/api/admin/inquiries/${id}/notes` : "/api/admin/inquiries", { method: isNote ? "POST" : "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(isNote ? { note: values.notes.split("\n").pop() } : { id, ...values }) });
+    const response = await fetch(isNote ? `/api/admin/inquiries/${id}/notes` : "/api/admin/inquiries", { method: isNote ? "POST" : "PATCH", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify(isNote ? { note: values.notes.split("\n").pop() } : { id, ...values }) });
     const result = await response.json();
     if (!response.ok) { setMessage(result.message || "Inquiry could not be updated."); return false; }
-    setItems((current) => current.map((item) => item.id === id ? { ...item, ...values } : item));
-    setSelected((current) => current?.id === id ? { ...current, ...values } : current);
+    const updatedValues = isNote ? { notes: result.notes } : values;
+    setItems((current) => current.map((item) => item.id === id ? { ...item, ...updatedValues } : item));
+    setSelected((current) => current?.id === id ? { ...current, ...updatedValues } : current);
+    setMessage("");
     return true;
   }
   async function remove(id) {
     if (!window.confirm("Delete this inquiry permanently?")) return;
-    const response = await fetch(`/api/admin/inquiries?id=${id}`, { method: "DELETE" });
+    const response = await fetch(`/api/admin/inquiries?id=${id}`, { method: "DELETE", cache: "no-store" });
     const result = await response.json();
     if (!response.ok) { setMessage(result.message || "Inquiry could not be deleted."); return; }
+    setMessage("");
     setItems((current) => current.filter((item) => item.id !== id));
     setSelected((current) => current?.id === id ? null : current);
   }

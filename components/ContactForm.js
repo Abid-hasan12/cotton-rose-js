@@ -8,6 +8,7 @@ const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const phonePattern = /^[0-9+()\-\s]{7,}$/;
 export default function ContactForm() {
   const [interests, setInterests] = useState([]);
+  const [selectedInterest, setSelectedInterest] = useState("");
   const [interestError, setInterestError] = useState("");
   const [errors, setErrors] = useState({});
   const [status, setStatus] = useState({ type: "idle", message: "" });
@@ -26,17 +27,20 @@ export default function ContactForm() {
         if (!diversifiedResponse.ok) throw new Error(diversifiedResult.error || "Could not load product interests.");
         const products = [...coreResult.data, ...diversifiedResult.data];
         const options = [
-          ...coreResult.data.map(({ slug, name }) => [slug, name]),
-          ...diversifiedResult.data.map(({ slug, name }) => [`diversified-${slug}`, name]),
-          ...products.map(({ category }) => [`category:${category.slug}`, category.name]),
+          ...coreResult.data.map(({ id, slug, name }) => ({ value: slug, label: name, productId: id })),
+          ...diversifiedResult.data.map(({ id, slug, name }) => ({ value: `diversified-${slug}`, label: name, productId: id })),
+          ...products.map(({ category }) => ({ value: `category:${category.slug}`, label: category.name, productId: null })),
         ];
         const seenLabels = new Set();
-        setInterests(options.filter(([, label]) => {
+        const uniqueOptions = options.filter(({ label }) => {
           const normalizedLabel = label.toLowerCase();
           if (seenLabels.has(normalizedLabel)) return false;
           seenLabels.add(normalizedLabel);
           return true;
-        }));
+        });
+        setInterests(uniqueOptions);
+        const requestedProduct = new URLSearchParams(window.location.search).get("product");
+        if (uniqueOptions.some(({ value }) => value === requestedProduct)) setSelectedInterest(requestedProduct);
       } catch (error) {
         setInterestError(error.message);
       }
@@ -65,14 +69,24 @@ export default function ContactForm() {
 
     setStatus({ type: "loading", message: "Sending your inquiry…" });
     try {
+      const selectedOption = interests.find(({ value }) => value === values.product);
+      const requestedSource = new URLSearchParams(window.location.search).get("source");
       const response = await fetch("/api/inquiry", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...values, inquiryType: "contact" }),
+        body: JSON.stringify({
+          ...values,
+          product: selectedOption?.label || values.product,
+          productId: selectedOption?.productId || null,
+          inquiryType: ["quote", "product"].includes(requestedSource)
+            ? requestedSource
+            : "contact",
+        }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.message || "Your inquiry could not be delivered.");
       form.reset();
+      setSelectedInterest("");
       setErrors({});
       setStatus({ type: "success", message: "Your inquiry was delivered successfully. CottonRose will review the details and follow up." });
     } catch (error) {
@@ -91,7 +105,7 @@ export default function ContactForm() {
       </div>
       <div className="form__row">
         <Field label="Email Address" id="email" error={errors.email} required><input type="email" id="email" name="email" autoComplete="email" /></Field>
-        <Field label="Product Interest" id="product" error={errors.product} required><select id="product" name="product" defaultValue="" disabled={!interests.length}><option value="">{interestError || (interests.length ? "Select a category" : "Loading categories...")}</option>{interests.map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></Field>
+        <Field label="Product Interest" id="product" error={errors.product} required><select id="product" name="product" value={selectedInterest} onChange={(event) => setSelectedInterest(event.target.value)} disabled={!interests.length}><option value="">{interestError || (interests.length ? "Select a category" : "Loading categories...")}</option>{interests.map(({ value, label }) => <option value={value} key={value}>{label}</option>)}</select></Field>
       </div>
       <div className="form__row">
         <Field label="Estimated Quantity" id="quantity"><input type="text" id="quantity" name="quantity" placeholder="e.g. 5,000 pieces" /></Field>

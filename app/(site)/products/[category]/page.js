@@ -68,7 +68,7 @@ export default async function ProductCategoryPage({ params }) {
           </FadeIn>
         </div>
       </section>
-      <CtaBanner title={`Source ${product.name} with CottonRose`} text="Send your tech pack, quantity, material requirement, destination, and delivery target for order-specific review." />
+      <CtaBanner title={`Source ${product.name} with CottonRose`} text="Send your tech pack, quantity, material requirement, destination, and delivery target for order-specific review." href={`/contact?product=${encodeURIComponent(product.slug)}&source=product`} />
     </>
   );
 }

@@ -172,7 +172,7 @@ export default function SiteHeader() {
           {primaryNavigation.slice(2).map(({ href, label, match }) => (
             <li key={href}><Link href={href} className={`nav__link${match(pathname) ? " nav__link--active" : ""}`}>{label}</Link></li>
           ))}
-          <li className="nav__quote"><Link href="/contact" className="btn btn--gold whitespace-nowrap">Get a Quote</Link></li>
+          <li className="nav__quote"><Link href="/contact?source=quote" className="btn btn--gold whitespace-nowrap">Get a Quote</Link></li>
         </ul>
       </nav>
     </header>

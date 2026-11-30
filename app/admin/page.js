@@ -9,7 +9,7 @@ export default function AdminDashboardPage() {
 
   useEffect(() => {
     Promise.all([
-      fetch("/api/admin/inquiries"),
+      fetch("/api/admin/inquiries", { cache: "no-store" }),
       fetch("/api/admin/products"),
       fetch("/api/admin/leadership"),
     ])
