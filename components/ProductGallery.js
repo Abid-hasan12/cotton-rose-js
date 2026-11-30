@@ -30,18 +30,10 @@ export default function ProductGallery({ images, categoryName }) {
         else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
       }
     };
-    const html = document.documentElement;
-    const body = document.body;
-    const previousHtmlOverflow = html.style.overflow;
-    const previousBodyOverflow = body.style.overflow;
-    html.style.overflow = "hidden";
-    body.style.overflow = "hidden";
     const focusFrame = requestAnimationFrame(() => dialogRef.current?.querySelector("button")?.focus());
     window.addEventListener("keydown", onKeyDown);
     return () => {
       cancelAnimationFrame(focusFrame);
-      html.style.overflow = previousHtmlOverflow;
-      body.style.overflow = previousBodyOverflow;
       window.removeEventListener("keydown", onKeyDown);
     };
   }, [images.length, isOpen]);
@@ -68,13 +60,13 @@ export default function ProductGallery({ images, categoryName }) {
       </div>
 
       {selected && (
-        <div ref={dialogRef} className="fixed inset-0 z-[2000] flex items-center justify-center overflow-hidden bg-brand-navy/95 p-3 backdrop-blur-sm sm:p-6" role="dialog" aria-modal="true" aria-label={`${categoryName} image preview`} onMouseDown={(event) => event.target === event.currentTarget && closeGallery()}>
+        <div ref={dialogRef} className="fixed inset-0 z-[2000] flex items-center justify-center overflow-x-clip overscroll-y-auto touch-pan-y bg-brand-navy/95 p-3 backdrop-blur-sm sm:p-6" role="dialog" aria-modal="true" aria-label={`${categoryName} image preview`} onMouseDown={(event) => event.target === event.currentTarget && closeGallery()}>
           <div className="flex h-full max-h-[64rem] w-full max-w-7xl min-w-0 flex-col">
             <div className="flex h-14 shrink-0 items-center justify-between gap-4 px-1 sm:px-3">
               <p className="truncate text-sm font-semibold text-white/80">{categoryName}</p>
               <button type="button" onClick={closeGallery} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white text-xl font-bold text-brand-navy shadow-xl transition-transform hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold" aria-label="Close image preview">×</button>
             </div>
-            <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden rounded-2xl bg-[#071426]">
+            <div className="relative min-h-0 min-w-0 flex-1 touch-pan-y overflow-hidden rounded-2xl bg-[#071426]">
               <Image src={selected.src} alt={selected.alt} fill sizes="(max-width: 640px) 100vw, 90vw" priority className="object-contain" />
             </div>
             <div className="grid h-16 shrink-0 grid-cols-[1fr_auto_1fr] items-center px-1 sm:px-3">
