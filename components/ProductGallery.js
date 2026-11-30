@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 export default function ProductGallery({ images, categoryName }) {
   const [selectedIndex, setSelectedIndex] = useState(null);
   const selected = selectedIndex === null ? null : images[selectedIndex];
+  const isOpen = selectedIndex !== null;
   const dialogRef = useRef(null);
   const triggerRef = useRef(null);
 
@@ -15,7 +16,7 @@ export default function ProductGallery({ images, categoryName }) {
   };
 
   useEffect(() => {
-    if (!selected) return undefined;
+    if (!isOpen) return undefined;
     const onKeyDown = (event) => {
       if (event.key === "Escape") closeGallery();
       if (event.key === "ArrowRight") setSelectedIndex((index) => (index + 1) % images.length);
@@ -35,14 +36,15 @@ export default function ProductGallery({ images, categoryName }) {
     const previousBodyOverflow = body.style.overflow;
     html.style.overflow = "hidden";
     body.style.overflow = "hidden";
-    requestAnimationFrame(() => dialogRef.current?.querySelector("button")?.focus());
+    const focusFrame = requestAnimationFrame(() => dialogRef.current?.querySelector("button")?.focus());
     window.addEventListener("keydown", onKeyDown);
     return () => {
+      cancelAnimationFrame(focusFrame);
       html.style.overflow = previousHtmlOverflow;
       body.style.overflow = previousBodyOverflow;
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [images.length, selected]);
+  }, [images.length, isOpen]);
 
   return (
     <>
@@ -67,12 +69,12 @@ export default function ProductGallery({ images, categoryName }) {
 
       {selected && (
         <div ref={dialogRef} className="fixed inset-0 z-[2000] grid place-items-center bg-brand-navy/95 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={`${categoryName} image preview`} onMouseDown={(event) => event.target === event.currentTarget && closeGallery()}>
-          <button type="button" onClick={closeGallery} className="absolute right-5 top-5 grid h-11 w-11 place-items-center rounded-full bg-white text-xl font-bold text-brand-navy shadow-xl transition-transform hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold" aria-label="Close image preview">×</button>
-          <button type="button" onClick={() => setSelectedIndex((selectedIndex - 1 + images.length) % images.length)} className="absolute left-4 top-1/2 z-10 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full bg-white/10 text-2xl text-white backdrop-blur-md transition-colors hover:bg-brand-gold hover:text-brand-navy sm:left-8" aria-label="Previous image">‹</button>
-          <div className="relative h-[75vh] w-[min(1100px,85vw)] overflow-hidden rounded-2xl">
+          <button type="button" onClick={closeGallery} className="absolute right-3 top-3 z-20 grid h-11 w-11 place-items-center rounded-full bg-white text-xl font-bold text-brand-navy shadow-xl transition-transform hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold sm:right-5 sm:top-5" aria-label="Close image preview">×</button>
+          <button type="button" onClick={() => setSelectedIndex((index) => (index - 1 + images.length) % images.length)} className="absolute left-3 top-1/2 z-10 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full bg-white/10 text-2xl text-white backdrop-blur-md transition-colors hover:bg-brand-gold hover:text-brand-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold sm:left-8" aria-label="Previous image">‹</button>
+          <div className="relative h-[85vh] max-h-[85vh] w-[calc(100vw-10rem)] max-w-6xl overflow-hidden rounded-2xl">
             <Image src={selected.src} alt={selected.alt} fill sizes="90vw" priority className="object-contain" />
           </div>
-          <button type="button" onClick={() => setSelectedIndex((selectedIndex + 1) % images.length)} className="absolute right-4 top-1/2 z-10 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full bg-white/10 text-2xl text-white backdrop-blur-md transition-colors hover:bg-brand-gold hover:text-brand-navy sm:right-8" aria-label="Next image">›</button>
+          <button type="button" onClick={() => setSelectedIndex((index) => (index + 1) % images.length)} className="absolute right-3 top-1/2 z-10 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full bg-white/10 text-2xl text-white backdrop-blur-md transition-colors hover:bg-brand-gold hover:text-brand-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold sm:right-8" aria-label="Next image">›</button>
           <p className="absolute bottom-5 text-sm font-semibold text-white/75">{selectedIndex + 1} / {images.length}</p>
         </div>
       )}
