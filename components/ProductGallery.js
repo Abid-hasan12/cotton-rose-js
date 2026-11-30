@@ -68,14 +68,21 @@ export default function ProductGallery({ images, categoryName }) {
       </div>
 
       {selected && (
-        <div ref={dialogRef} className="fixed inset-0 z-[2000] grid place-items-center bg-brand-navy/95 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={`${categoryName} image preview`} onMouseDown={(event) => event.target === event.currentTarget && closeGallery()}>
-          <button type="button" onClick={closeGallery} className="absolute right-3 top-3 z-20 grid h-11 w-11 place-items-center rounded-full bg-white text-xl font-bold text-brand-navy shadow-xl transition-transform hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold sm:right-5 sm:top-5" aria-label="Close image preview">×</button>
-          <button type="button" onClick={() => setSelectedIndex((index) => (index - 1 + images.length) % images.length)} className="absolute left-3 top-1/2 z-10 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full bg-white/10 text-2xl text-white backdrop-blur-md transition-colors hover:bg-brand-gold hover:text-brand-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold sm:left-8" aria-label="Previous image">‹</button>
-          <div className="relative h-[85vh] max-h-[85vh] w-[calc(100vw-10rem)] max-w-6xl overflow-hidden rounded-2xl">
-            <Image src={selected.src} alt={selected.alt} fill sizes="90vw" priority className="object-contain" />
+        <div ref={dialogRef} className="fixed inset-0 z-[2000] flex items-center justify-center overflow-hidden bg-brand-navy/95 p-3 backdrop-blur-sm sm:p-6" role="dialog" aria-modal="true" aria-label={`${categoryName} image preview`} onMouseDown={(event) => event.target === event.currentTarget && closeGallery()}>
+          <div className="flex h-full max-h-[64rem] w-full max-w-7xl min-w-0 flex-col">
+            <div className="flex h-14 shrink-0 items-center justify-between gap-4 px-1 sm:px-3">
+              <p className="truncate text-sm font-semibold text-white/80">{categoryName}</p>
+              <button type="button" onClick={closeGallery} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white text-xl font-bold text-brand-navy shadow-xl transition-transform hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold" aria-label="Close image preview">×</button>
+            </div>
+            <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden rounded-2xl bg-[#071426]">
+              <Image src={selected.src} alt={selected.alt} fill sizes="(max-width: 640px) 100vw, 90vw" priority className="object-contain" />
+            </div>
+            <div className="grid h-16 shrink-0 grid-cols-[1fr_auto_1fr] items-center px-1 sm:px-3">
+              <button type="button" onClick={() => setSelectedIndex((index) => (index - 1 + images.length) % images.length)} className="grid h-11 w-11 place-items-center justify-self-start rounded-full bg-white/10 text-2xl text-white backdrop-blur-md transition-colors hover:bg-brand-gold hover:text-brand-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold" aria-label="Previous image">‹</button>
+              <p className="text-sm font-semibold text-white/75">{selectedIndex + 1} / {images.length}</p>
+              <button type="button" onClick={() => setSelectedIndex((index) => (index + 1) % images.length)} className="grid h-11 w-11 place-items-center justify-self-end rounded-full bg-white/10 text-2xl text-white backdrop-blur-md transition-colors hover:bg-brand-gold hover:text-brand-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold" aria-label="Next image">›</button>
+            </div>
           </div>
-          <button type="button" onClick={() => setSelectedIndex((index) => (index + 1) % images.length)} className="absolute right-3 top-1/2 z-10 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full bg-white/10 text-2xl text-white backdrop-blur-md transition-colors hover:bg-brand-gold hover:text-brand-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold sm:right-8" aria-label="Next image">›</button>
-          <p className="absolute bottom-5 text-sm font-semibold text-white/75">{selectedIndex + 1} / {images.length}</p>
         </div>
       )}
     </>
