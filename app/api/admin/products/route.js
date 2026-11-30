@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
-import { query, tableColumns, withTransaction } from "@/lib/db";
+import { query, withTransaction } from "@/lib/db";
 import { adminJson, idFromRequest, jsonValue, readJson, requireAdmin, text } from "@/lib/admin-api";
 
 export const dynamic = "force-dynamic";
@@ -19,6 +19,10 @@ function inputError(message) {
   const error = new Error(message);
   error.status = 400;
   return error;
+}
+
+function statusForError(error) {
+  return Number.isInteger(error?.status) ? error.status : 500;
 }
 
 async function categoryGroupColumn(execute = query) {
@@ -303,36 +307,56 @@ export async function PUT(request) {
   const parsed = await readJson(request); if (parsed.response) return parsed.response;
   const body = parsed.data || {};
   const id = Number(body.id);
-  if (!Number.isInteger(id) || id < 1) return NextResponse.json({ message: "A valid product is required." }, { status: 400 });
+  if (!Number.isInteger(id) || id < 1) return adminJson({ message: "A valid product is required." }, { status: 400 });
   const name = text(body.name || body.title, 255);
   const summary = text(body.summary || body.description, 10000);
   const imageUrl = text(body.image_url, 2000000);
   if (!name || !summary || !imageUrl) return adminJson({ message: "Name, category, summary, and image URL are required." }, { status: 400 });
   try {
-    const category = await resolveCategory(body);
-    const productColumns = await tableColumns("products");
-    if (!category) return adminJson({ message: "A valid category is required." }, { status: 400 });
-    const assignments = ["title=?", "category=?", "description=?", "image_url=?"];
-    const values = [name, category.name, summary, imageUrl];
-    if (productColumns.has("category_id")) {
-      assignments.splice(2, 0, "category_id=?");
-      values.splice(2, 0, category.id);
-    }
-    if (productColumns.has("offerings_json")) { assignments.push("offerings_json=?"); values.push(jsonValue(body.offerings)); }
-    if (productColumns.has("materials_json")) { assignments.push("materials_json=?"); values.push(jsonValue(body.materials)); }
-    if (productColumns.has("options_json")) { assignments.push("options_json=?"); values.push(jsonValue(body.options)); }
-    if (productColumns.has("sort_order")) { assignments.push("sort_order=?"); values.push(Number(body.sort_order || 0)); }
-    const result = await query(
-      `UPDATE products SET ${assignments.join(",")} WHERE id=?`,
-      [...values, id],
-    );
-    if (!result.affectedRows) return NextResponse.json({ message: "Product not found." }, { status: 404 });
-    await saveGallery(id, body.gallery, imageUrl, text(body.image_alt, 255));
+    const updatedProduct = await withTransaction(async (execute) => {
+      const existing = await execute("SELECT id FROM products WHERE id=? LIMIT 1", [id]);
+      if (!existing.length) {
+        const error = new Error("Product not found.");
+        error.status = 404;
+        throw error;
+      }
+      const category = await resolveCategory(body, execute);
+      if (!category) throw inputError("A valid category is required.");
+      const productSlugs = await execute("SELECT id,title FROM products WHERE id<>?", [id]);
+      if (!slugify(name)) throw inputError("The product name must contain letters or numbers to form a URL slug.");
+      if (productSlugs.some((item) => slugify(item.title) === slugify(name))) {
+        const error = new Error("A product with the same URL slug already exists.");
+        error.status = 409;
+        throw error;
+      }
+
+      const productColumnRows = await execute("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'products'");
+      const productColumns = new Set(productColumnRows.map((row) => row.COLUMN_NAME));
+      const assignments = ["title=?", "category=?", "description=?", "image_url=?"];
+      const values = [name, category.name, summary, imageUrl];
+      if (productColumns.has("category_id")) {
+        assignments.splice(2, 0, "category_id=?");
+        values.splice(2, 0, category.id);
+      }
+      if (productColumns.has("offerings_json")) { assignments.push("offerings_json=?"); values.push(jsonValue(body.offerings)); }
+      if (productColumns.has("materials_json")) { assignments.push("materials_json=?"); values.push(jsonValue(body.materials)); }
+      if (productColumns.has("options_json")) { assignments.push("options_json=?"); values.push(jsonValue(body.options)); }
+      if (productColumns.has("sort_order")) { assignments.push("sort_order=?"); values.push(Number(body.sort_order || 0)); }
+      await execute(
+        `UPDATE products SET ${assignments.join(",")} WHERE id=?`,
+        [...values, id],
+      );
+      await saveGallery(id, body.gallery, imageUrl, text(body.image_alt, 255), execute);
+      return product(id, execute);
+    });
     revalidateCatalogue();
-    return NextResponse.json(await product(id), { headers: { "Cache-Control": "no-store" } });
+    return adminJson(updatedProduct);
   } catch (error) {
     console.error("Could not update product:", error);
-    return NextResponse.json({ message: isInputError(error) ? error.message : "The product could not be updated." }, { status: isInputError(error) ? 400 : 500 });
+    const message = error instanceof Error ? error.message : String(error);
+    const response = { message };
+    if (typeof error?.code === "string") response.code = error.code;
+    return adminJson(response, { status: statusForError(error) });
   }
 }
 
