@@ -51,7 +51,7 @@ export default async function DiversifiedCategoryPage({ params }) {
             </div>
             <div className="flex max-w-xl flex-wrap gap-2 lg:max-w-sm lg:justify-end">{product.materials.map((material) => <span key={material} className="rounded-full border border-brand-navy/10 bg-white px-4 py-2 text-xs font-bold text-brand-navy shadow-sm">{material}</span>)}</div>
           </FadeIn>
-          {gallery.length > 0 && <FadeIn><ProductGallery images={gallery} categoryName={product.name} /></FadeIn>}
+          {gallery.length > 0 && <FadeIn><ProductGallery key={category} images={gallery} categoryName={product.name} /></FadeIn>}
           <FadeIn as="nav" className="mt-12 grid gap-3 border-t border-brand-navy/10 pt-8 sm:grid-cols-2" aria-label="Adjacent diversified product lines">
             <Link href={`/diversified-products/${previous.slug}`} className="rounded-2xl border border-brand-navy/10 bg-white p-5 transition-all hover:-translate-y-1 hover:border-brand-gold hover:shadow-product-card"><span className="text-xs font-bold uppercase tracking-[0.16em] text-brand-gold">← Previous</span><strong className="mt-1 block text-brand-navy">{previous.name}</strong></Link>
             <Link href={`/diversified-products/${next.slug}`} className="rounded-2xl border border-brand-navy/10 bg-white p-5 text-left transition-all hover:-translate-y-1 hover:border-brand-gold hover:shadow-product-card sm:text-right"><span className="text-xs font-bold uppercase tracking-[0.16em] text-brand-gold">Next →</span><strong className="mt-1 block text-brand-navy">{next.name}</strong></Link>

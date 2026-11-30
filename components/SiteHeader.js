@@ -49,9 +49,16 @@ export default function SiteHeader() {
   }, [pathname]);
 
   useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = open ? "hidden" : previousOverflow;
-    return () => { document.body.style.overflow = previousOverflow; };
+    const html = document.documentElement;
+    const body = document.body;
+    const previousHtmlOverflow = html.style.overflow;
+    const previousBodyOverflow = body.style.overflow;
+    html.style.overflow = open ? "hidden" : previousHtmlOverflow;
+    body.style.overflow = open ? "hidden" : previousBodyOverflow;
+    return () => {
+      html.style.overflow = previousHtmlOverflow;
+      body.style.overflow = previousBodyOverflow;
+    };
   }, [open]);
 
   useEffect(() => {
