@@ -6,11 +6,14 @@ import { adminJson, idFromRequest, jsonValue, readJson, requireAdmin, text } fro
 export const dynamic = "force-dynamic";
 
 function revalidateCatalogue() {
+  revalidatePath("/admin/categories");
   revalidatePath("/diversified-products");
   revalidatePath("/diversified-products/[category]", "page");
   revalidatePath("/products");
   revalidatePath("/products/[category]", "page");
 }
+
+const IMAGE_ROLE = Object.freeze({ MAIN: "main", GALLERY: "gallery" });
 
 const slugify = (value) => String(value || "").toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const isInputError = (error) => error?.status === 400;
@@ -103,7 +106,7 @@ async function saveGallery(productId, gallery, mainImageUrl, mainImageAlt, execu
   const imageRows = [];
   const seenUrls = new Set();
   if (mainImageUrl) {
-    imageRows.push({ url: mainImageUrl, alt: mainImageAlt, role: "main", sortOrder: 0 });
+    imageRows.push({ url: mainImageUrl, alt: mainImageAlt, role: IMAGE_ROLE.MAIN, sortOrder: 0 });
     seenUrls.add(mainImageUrl);
   }
   for (const [index, image] of existingGallery.entries()) {
@@ -111,7 +114,7 @@ async function saveGallery(productId, gallery, mainImageUrl, mainImageAlt, execu
     if (!url) throw inputError("Product gallery images require a URL.");
     if (seenUrls.has(url)) continue;
     seenUrls.add(url);
-    imageRows.push({ url, alt: text(image?.alt, 255), role: "gallery", sortOrder: index + 1 });
+    imageRows.push({ url, alt: text(image?.alt, 255), role: IMAGE_ROLE.GALLERY, sortOrder: index + 1 });
   }
 
   await execute("DELETE FROM product_images WHERE product_id=?", [productId]);

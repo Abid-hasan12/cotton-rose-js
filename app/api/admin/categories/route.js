@@ -6,6 +6,7 @@ import { idFromRequest, readJson, requireAdmin, text } from "@/lib/admin-api";
 export const dynamic = "force-dynamic";
 
 function revalidateCatalogue() {
+  revalidatePath("/admin/categories");
   revalidatePath("/diversified-products");
   revalidatePath("/diversified-products/[category]", "page");
   revalidatePath("/products");
