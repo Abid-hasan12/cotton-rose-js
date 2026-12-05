@@ -38,7 +38,7 @@ export default function CategoriesPage() {
       ...product,
       category_id: product.category_id || "",
       materials: Array.isArray(product.materials) ? product.materials.join("\n") : "",
-      gallery: product.images || [],
+      gallery: (product.images || []).filter((image) => image.image_role !== "main"),
     } : { ...empty, category_id: categories.find((item) => item.name === tab)?.id || categories[0]?.id || "" });
     setOpen(true);
     setMessage("");
@@ -67,10 +67,18 @@ export default function CategoriesPage() {
       if (!response.ok) throw new Error(result.message || "Image upload failed.");
       urls.push({ url: result.url, alt: form.name || file.name });
     }
+    const mainImageUrl = form.image_url || urls[0]?.url || "";
     setForm((current) => ({
       ...current,
-      gallery: [...current.gallery, ...urls],
-      image_url: current.image_url || urls[0]?.url || "",
+      gallery: [...current.gallery, ...(form.image_url ? urls : urls.slice(1))],
+      image_url: current.image_url || mainImageUrl,
+    }));
+  }
+
+  function removeGalleryImage(index) {
+    setForm((current) => ({
+      ...current,
+      gallery: current.gallery.filter((_, imageIndex) => imageIndex !== index),
     }));
   }
 
@@ -133,7 +141,15 @@ export default function CategoriesPage() {
         <label className="admin-editor-form__wide">Summary<textarea required rows="3" value={form.summary} onChange={(event) => setForm({ ...form, summary: event.target.value })} /></label>
         <label className="admin-editor-form__wide">Materials<span className="admin-help">One material per line</span><textarea rows="5" value={form.materials} onChange={(event) => setForm({ ...form, materials: event.target.value })} /></label>
         <label>Sort order<input type="number" min="0" value={form.sort_order} onChange={(event) => setForm({ ...form, sort_order: event.target.value })} /></label>
-        <label className="admin-upload-box">Gallery uploads<input type="file" accept="image/*" multiple onChange={(event) => uploadGallery(event).catch((error) => setMessage(error.message))} /><span>{form.gallery.length} gallery images</span></label>
+        <div className="admin-upload-box admin-editor-form__wide">
+          <label>Gallery uploads<input type="file" accept="image/*" multiple onChange={(event) => uploadGallery(event).catch((error) => setMessage(error.message))} /><span>{form.gallery.length} gallery images</span></label>
+          {!!form.gallery.length && <div className="admin-gallery-grid">
+            {form.gallery.map((image, index) => <article className="admin-gallery-card" key={image.id || `${image.url}-${index}`}>
+              <img src={image.url} alt={image.alt || `${form.name} gallery image ${index + 1}`} />
+              <button type="button" className="admin-delete" onClick={() => removeGalleryImage(index)} aria-label={`Remove gallery image ${index + 1}`}>Remove</button>
+            </article>)}
+          </div>}
+        </div>
         <div className="admin-editor-form__wide admin-form-actions"><button type="button" className="admin-link-button" onClick={() => setOpen(false)}>Cancel</button><button className="btn btn--gold" disabled={saving}>{saving ? "Saving..." : editing ? "Save changes" : "Create item"}</button></div>
       </form>
     </section></div>}

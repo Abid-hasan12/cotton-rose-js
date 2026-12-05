@@ -117,15 +117,36 @@ async function saveGallery(productId, gallery, mainImageUrl, mainImageAlt, execu
     imageRows.push({ url, alt: text(image?.alt, 255), role: IMAGE_ROLE.GALLERY, sortOrder: index + 1 });
   }
 
-  await execute("DELETE FROM product_images WHERE product_id=?", [productId]);
+  const existingRows = await execute(
+    `SELECT pi.id,pi.media_id,pi.alt_text,pi.image_role,pi.sort_order
+     FROM product_images pi
+     WHERE pi.product_id=?`,
+    [productId],
+  );
   for (const image of imageRows) {
     const mediaId = await ensureMedia(image.url, image.alt, execute);
-    if (mediaId) {
+    if (!mediaId) continue;
+    const existingIndex = existingRows.findIndex(
+      (row) => row.media_id === mediaId && row.image_role === image.role,
+    );
+    if (existingIndex !== -1) {
+      const [existing] = existingRows.splice(existingIndex, 1);
+      await execute(
+        "UPDATE product_images SET alt_text=?,image_role=?,sort_order=? WHERE id=?",
+        [image.alt || null, image.role, image.sortOrder, existing.id],
+      );
+    } else {
       await execute(
         "INSERT INTO product_images (product_id,media_id,alt_text,image_role,sort_order) VALUES (?,?,?,?,?)",
         [productId, mediaId, image.alt || null, image.role, image.sortOrder],
       );
     }
+  }
+  if (existingRows.length) {
+    await execute(
+      `DELETE FROM product_images WHERE product_id=? AND id IN (${existingRows.map(() => "?").join(",")})`,
+      [productId, ...existingRows.map((row) => row.id)],
+    );
   }
 }
 
