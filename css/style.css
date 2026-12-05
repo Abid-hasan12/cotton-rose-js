@@ -1363,6 +1363,17 @@ h2 {
   color: var(--accent);
 }
 
+.admin-email {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.admin-email:hover,
+.admin-email:focus-visible {
+  color: var(--accent);
+}
+
 .admin-tabs {
   display: flex;
   gap: 24px;

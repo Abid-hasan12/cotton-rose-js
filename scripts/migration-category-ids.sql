@@ -88,6 +88,54 @@ SET @sql = (
   SELECT IF(
     EXISTS (
       SELECT 1 FROM information_schema.COLUMNS
+      WHERE TABLE_SCHEMA = @schema_name AND TABLE_NAME = 'inquiries' AND COLUMN_NAME = 'phone'
+    ),
+    'SELECT 1',
+    'ALTER TABLE inquiries ADD COLUMN phone VARCHAR(60) NULL'
+  )
+);
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @sql = (
+  SELECT IF(
+    EXISTS (
+      SELECT 1 FROM information_schema.COLUMNS
+      WHERE TABLE_SCHEMA = @schema_name AND TABLE_NAME = 'inquiries' AND COLUMN_NAME = 'quantity'
+    ),
+    'SELECT 1',
+    'ALTER TABLE inquiries ADD COLUMN quantity VARCHAR(80) NULL'
+  )
+);
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @sql = (
+  SELECT IF(
+    EXISTS (
+      SELECT 1 FROM information_schema.COLUMNS
+      WHERE TABLE_SCHEMA = @schema_name AND TABLE_NAME = 'inquiries' AND COLUMN_NAME = 'delivery_date'
+    ),
+    'SELECT 1',
+    'ALTER TABLE inquiries ADD COLUMN delivery_date DATE NULL'
+  )
+);
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @sql = (
+  SELECT IF(
+    EXISTS (
+      SELECT 1 FROM information_schema.COLUMNS
+      WHERE TABLE_SCHEMA = @schema_name AND TABLE_NAME = 'inquiries' AND COLUMN_NAME = 'message'
+    ),
+    'SELECT 1',
+    'ALTER TABLE inquiries ADD COLUMN message TEXT NULL'
+  )
+);
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @sql = (
+  SELECT IF(
+    EXISTS (
+      SELECT 1 FROM information_schema.COLUMNS
       WHERE TABLE_SCHEMA = @schema_name AND TABLE_NAME = 'inquiries' AND COLUMN_NAME = 'inquiry_type'
     ),
     'SELECT 1',
